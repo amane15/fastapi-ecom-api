@@ -2,7 +2,7 @@ import enum
 from .base import Base
 from datetime import datetime, timezone
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import String, DateTime, LargeBinary
+from sqlalchemy import String, DateTime, LargeBinary, Integer
 from sqlalchemy import Enum as SQLEnum, text
 
 current_datetime = lambda: datetime.now(timezone.utc)
@@ -43,3 +43,4 @@ class User(Base):
         onupdate=current_datetime,
         nullable=False,
     )
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
