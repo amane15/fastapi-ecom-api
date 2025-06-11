@@ -4,12 +4,15 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-fastapi = "*"
 uvicorn = {extras = ["standard"], version = "*"}
 sqlalchemy = "*"
 alembic = "*"
 asyncpg = "*"
 dotenv = "*"
+bcrypt = "*"
+pydantic = {extras = ["email"], version = "*"}
+fastapi = {extras = ["standard"], version = "*"}
+pyjwt = "*"
 
 [dev-packages]
 

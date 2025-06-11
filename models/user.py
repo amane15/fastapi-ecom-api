@@ -1,7 +1,8 @@
 import enum
 from .base import Base
+from .refresh_token import RefreshToken
 from datetime import datetime, timezone
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, DateTime, LargeBinary, Integer
 from sqlalchemy import Enum as SQLEnum, text
 
@@ -44,3 +45,7 @@ class User(Base):
         nullable=False,
     )
     version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+
+    refresh_token: Mapped[RefreshToken] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
