@@ -2,9 +2,7 @@ from .base import Base
 from datetime import datetime, timezone
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import ForeignKey, String, DateTime, LargeBinary
-
-
-current_datetime = lambda: datetime.now(timezone.utc)
+from core.utils import current_datetime
 
 
 class RefreshToken(Base):

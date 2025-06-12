@@ -1,12 +1,11 @@
 import enum
 from .base import Base
 from .refresh_token import RefreshToken
+from core.utils import current_datetime
 from datetime import datetime, timezone
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, DateTime, LargeBinary, Integer
 from sqlalchemy import Enum as SQLEnum, text
-
-current_datetime = lambda: datetime.now(timezone.utc)
 
 
 class UserRole(enum.Enum):
