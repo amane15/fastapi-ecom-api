@@ -33,3 +33,11 @@ class UserLogin(BaseModel):
 class UserLoginResponse(BaseModel):
     refresh_token: str
     access_token: str
+
+
+class RefreshTokenBody(BaseModel):
+    refresh_token: str
+
+
+class RefreshTokenResponse(BaseModel):
+    access_token: str

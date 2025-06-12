@@ -1,21 +1,29 @@
-from datetime import datetime
+import jwt
+
 
 from db.session import get_db
 from typing import Annotated
 from fastapi import APIRouter, status, Depends, HTTPException
-from schemas.user import UserCreateResponse, UserCreate, UserLogin, UserLoginResponse
+from schemas.user import (
+    UserCreateResponse,
+    UserCreate,
+    UserLogin,
+    UserLoginResponse,
+    RefreshTokenBody,
+    RefreshTokenResponse,
+)
 from models.user import User
 from models.refresh_token import RefreshToken
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, insert
+from sqlalchemy import select
 
-from core.hash import hash_password, verify_password, hash_token
+from core.hash import hash_password, verify_password, hash_token, verify_token_hash
 from core.token import (
     generate_refresh_token,
     generate_access_token,
-    decode_access_token,
     decode_refresh_token,
 )
+from dependencies.get_current_user import get_current_user
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -82,3 +90,44 @@ async def login(body: UserLogin, db: Annotated[AsyncSession, Depends(get_db)]):
         "refresh_token": refresh_token,
         "access_token": generate_access_token(payload),
     }
+
+
+@router.get("/me", response_model=UserCreateResponse)
+async def me(
+    user: Annotated[User, Depends(get_current_user)],
+):
+    return user
+
+
+@router.post(
+    "/refresh", response_model=RefreshTokenResponse, status_code=status.HTTP_200_OK
+)
+async def refresh(body: RefreshTokenBody, db: Annotated[AsyncSession, Depends(get_db)]):
+    try:
+        token = decode_refresh_token(body.refresh_token)
+        user_id = token.get("sub", None)
+
+        user_id = int(user_id)
+        result = await db.execute(
+            select(RefreshToken).where(RefreshToken.user_id == user_id)
+        )
+        refresh_token = result.scalar_one_or_none()
+
+        if not refresh_token:
+            raise jwt.InvalidTokenError
+
+        if not verify_token_hash(refresh_token.token, body.refresh_token):
+            raise jwt.InvalidTokenError
+
+        access_token = generate_access_token({"sub": str(user_id)})
+
+        return {"access_token": access_token}
+
+    except (jwt.InvalidSignatureError, jwt.InvalidTokenError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token"
+        )
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired."
+        )

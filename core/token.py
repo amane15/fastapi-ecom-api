@@ -18,7 +18,7 @@ def generate_refresh_token(payload: dict[str, Any]) -> str:
     return jwt.encode(payload, SECRET_KEY, ALGORITHM), expire_in
 
 
-def decode_refresh_token(token: str) -> str:
+def decode_refresh_token(token: str) -> dict:
     return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
 
