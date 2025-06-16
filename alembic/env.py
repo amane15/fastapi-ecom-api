@@ -11,7 +11,8 @@ from alembic import context
 from models.base import Base
 from models.user import User
 from models.refresh_token import RefreshToken
-from models.product import Product
+from models.product import Product, product_categories
+from models.category import Category
 
 from dotenv import load_dotenv
 
