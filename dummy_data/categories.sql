@@ -1,0 +1,10 @@
+insert into categories (id, name) values (1, 'Clothing - Accessories');
+insert into categories (id, name) values (2, 'Food - Canned Goods');
+insert into categories (id, name) values (3, 'Food - Spices');
+insert into categories (id, name) values (4, 'Food - Dips');
+insert into categories (id, name) values (5, 'Food - Sauces');
+insert into categories (id, name) values (6, 'Food - Canned Goods');
+insert into categories (id, name) values (7, 'Food - Dairy');
+insert into categories (id, name) values (8, 'Food - Meal Kits');
+insert into categories (id, name) values (9, 'Gaming');
+insert into categories (id, name) values (10, 'Toys');
