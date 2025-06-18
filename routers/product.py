@@ -123,3 +123,19 @@ async def update_product(id: int, body: UpdateProductBody, db: DBDep):
     await db.refresh(product)
 
     return product
+
+
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_product(id: int, db: DBDep):
+    result = await db.execute(select(Product).where(Product.id == id))
+    product = result.scalar_one_or_none()
+
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Product does not exist"
+        )
+
+    await db.delete(product)
+    await db.commit()
+
+    return
