@@ -1,17 +1,9 @@
 from pydantic import BaseModel, ConfigDict, condecimal
-
 from typing import Annotated, Optional
-
 from decimal import Decimal
+from .category import CategoryResponse
 
 PriceType = Annotated[Decimal, condecimal(gt=0, max_digits=10, decimal_places=2)]
-
-
-class Category(BaseModel):
-    id: int
-    name: str
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 class ProductResponse(BaseModel):
@@ -20,7 +12,7 @@ class ProductResponse(BaseModel):
     description: Optional[str] = None
     price: float
     stock: int
-    categories: list[Category]
+    categories: list[CategoryResponse]
     version: int
 
     model_config = ConfigDict(from_attributes=True)
