@@ -13,6 +13,7 @@ from models.user import User
 from models.refresh_token import RefreshToken
 from models.product import Product, product_categories
 from models.category import Category
+from models.cart import Cart, CartItem
 
 from dotenv import load_dotenv
 
