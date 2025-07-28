@@ -14,6 +14,7 @@ from models.refresh_token import RefreshToken
 from models.product import Product, product_categories
 from models.category import Category
 from models.cart import Cart, CartItem
+from models.order import Order, OrderItem
 
 from dotenv import load_dotenv
 
