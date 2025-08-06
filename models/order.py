@@ -1,7 +1,7 @@
 from .base import Base
 from enum import Enum
 from models.user import User
-from models.product import  Product
+from models.product import Product
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import ForeignKey, Enum as SQLEnum, DateTime, Integer, text, Numeric
 from datetime import datetime

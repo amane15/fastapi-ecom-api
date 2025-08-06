@@ -51,7 +51,7 @@ class CartItem(Base):
         nullable=False, default=1, server_default=text("1")
     )
     cart: Mapped[Cart] = relationship(back_populates="items")
-    product: Mapped[Product] = relationship(lazy="selectin")
+    product: Mapped[Product] = relationship(    lazy="selectin")
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=current_datetime, nullable=False
