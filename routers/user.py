@@ -1,9 +1,10 @@
 import jwt
-
-
+import os
+import httpx
 from db.session import get_db
 from typing import Annotated
-from fastapi import APIRouter, status, Depends, HTTPException
+from fastapi import APIRouter, status, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse, JSONResponse
 from schemas.user import (
     UserCreateResponse,
     UserCreate,
@@ -16,7 +17,6 @@ from models.user import User
 from models.refresh_token import RefreshToken
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-
 from core.hash import hash_password, verify_password, hash_token, verify_token_hash
 from core.token import (
     generate_refresh_token,
@@ -24,6 +24,7 @@ from core.token import (
     decode_refresh_token,
 )
 from dependencies.get_current_user import get_current_user
+from authlib.integrations.starlette_client import OAuth
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -56,6 +57,19 @@ async def create_user(body: UserCreate, db: Annotated[AsyncSession, Depends(get_
     return user
 
 
+async def create_new_refresh_token(user_id, payload, db):
+    # TODO: Add try catch for database calls
+    refresh_token, expires_in = generate_refresh_token(payload)
+    token_hash = hash_token(refresh_token)
+
+    token = RefreshToken(user_id=user_id, token=token_hash, expires_at=expires_in)
+
+    db.add(token)
+    await db.commit()
+
+    return refresh_token
+
+
 @router.post("/login", response_model=UserLoginResponse, status_code=status.HTTP_200_OK)
 async def login(body: UserLogin, db: Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(select(User).where(User.email == body.email))
@@ -76,19 +90,12 @@ async def login(body: UserLogin, db: Annotated[AsyncSession, Depends(get_db)]):
 
     payload = {"sub": str(user.id)}
 
-    refresh_token, expires_in = generate_refresh_token(payload)
-    token_hash = hash_token(refresh_token)
-
-    token = RefreshToken(
-        user_id=user.id, token=token_hash, user=user, expires_at=expires_in
-    )
-
-    db.add(token)
-    await db.commit()
+    refresh_token = await create_new_refresh_token(user.id, payload, db)
+    access_token = generate_access_token(payload)
 
     return {
         "refresh_token": refresh_token,
-        "access_token": generate_access_token(payload),
+        "access_token": access_token,
     }
 
 
@@ -99,6 +106,7 @@ async def me(
     return user
 
 
+# TODO: Add rotating refresh tokens
 @router.post(
     "/refresh", response_model=RefreshTokenResponse, status_code=status.HTTP_200_OK
 )
@@ -131,3 +139,129 @@ async def refresh(body: RefreshTokenBody, db: Annotated[AsyncSession, Depends(ge
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired."
         )
+
+
+oauth = OAuth()
+oauth.register(
+    name="google",
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_id=os.environ["GOOGLE_CLIENT_ID"],
+    client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
+    client_kwargs={"scope": "openid email profile"},
+)
+
+
+@router.get("/login/google")
+async def login_with_google(request: Request):
+    redirect_uri = request.url_for("google_auth_callback")
+    return await oauth.google.authorize_redirect(request, redirect_uri)
+
+
+@router.get(
+    "/auth/callback", response_model=UserLoginResponse, status_code=status.HTTP_200_OK
+)
+async def google_auth_callback(
+    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
+):
+    token = await oauth.google.authorize_access_token(request)
+    user_info = token.get("userinfo")
+
+    if not user_info:
+        user_info = await oauth.google.parse_id_token(request, token)
+
+    verified_email = user_info.get("email_verified", False)
+    email = user_info.get("email", None)
+    if not verified_email or not email:
+        raise HTTPException(
+            detail="Unable to authenticate with Google. Please try another login method.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # After verification, check if user exist or not
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+    # if not create it
+    if not user:
+        user = User(email=email, name=user_info.get("name", ""))
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+    payload = {"sub": str(user.id)}
+    access_token = generate_access_token(payload)
+    refresh_token = await create_new_refresh_token(user.id, payload, db)
+
+    # and send access token and refresh token
+    return {"access_token": access_token, "refresh_token": refresh_token}
+
+
+# @router.get("/login/google")
+# async def login_with_google():
+#     params = {
+#         "client_id": os.environ["GOOGLE_CLIENT_ID"],
+#         "response_type": "code",
+#         "scope": "openid email profile",
+#         "redirect_uri": os.environ["DEV_REDIRECT_URI"],
+#         "state": "secret_for_csrf_protection",
+#         "access_type": "offline",
+#         "prompt": "consent",
+#     }
+
+#     url = httpx.URL(os.environ["GOOGLE_AUTH_URL"], params=params)
+#     print("===============LOGIN WITH GOOGLE=================")
+#     print(url)
+#     print("=================================================")
+#     return RedirectResponse(url)
+
+
+# @router.get("/auth/callback")
+# async def google_auth_callback(request: Request):
+#     print("callback endpoint")
+#     code = request.query_params.get("code")
+#     if not code:
+#         return JSONResponse(
+#             {"error": "No code returned"}, status_code=status.HTTP_400_BAD_REQUEST
+#         )
+
+#     # Exchange code for tokens
+#     token_req = {
+#         "code": code,
+#         "client_id": os.environ["GOOGLE_CLIENT_ID"],
+#         "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+#         "redirect_uri": os.environ["DEV_REDIRECT_URI"],
+#         "grant_type": "authorization_code",
+#     }
+
+#     async with httpx.AsyncClient() as client:
+#         token_res = await client.post(os.environ["GOOGLE_TOKEN_URL"], data=token_req)
+#     token_data = token_res.json()
+
+#     print("==============TOKEN DATA===================")
+#     print(token_data)
+#     print("===========================================")
+
+#     id_token = token_data.get("id_token")
+#     access_token = token_data.get("access_token")
+
+#     if not id_token:
+#         return JSONResponse(
+#             {"error": "No ID token received"}, status_code=status.HTTP_400_BAD_REQUEST
+#         )
+
+#     # verify id token using google's jwks
+#     async with httpx.AsyncClient() as client:
+#         jwks_res = await client.get(os.environ["GOOGLE_JWKS_URL"])
+#     jwks = jwks_res.json()
+
+#     try:
+#         decoded = jwt.decode(id_token, options={"verify_signature": False})
+#     except Exception as e:
+#         return JSONResponse(
+#             {"error": f"Invalid token: {str(e)}"},
+#             status_code=status.HTTP_400_BAD_REQUEST,
+#         )
+
+#     print("================USER INFO=====================")
+#     print(decoded)
+#     print("==============================================")
+#     return JSONResponse(content=decoded)
