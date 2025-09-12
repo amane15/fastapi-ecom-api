@@ -8,7 +8,6 @@ from schemas.user import (
     UserLogin,
     UserLoginResponse,
     RefreshTokenBody,
-    RefreshTokenResponse,
 )
 from models.user import User
 from models.refresh_token import RefreshToken
@@ -105,9 +104,8 @@ async def me(
     return user
 
 
-# TODO: Add rotating refresh tokens
 @router.post(
-    "/refresh", response_model=RefreshTokenResponse, status_code=status.HTTP_200_OK
+    "/refresh", response_model=UserLoginResponse, status_code=status.HTTP_200_OK
 )
 async def refresh(body: RefreshTokenBody, db: DBDep):
     try:
@@ -126,9 +124,14 @@ async def refresh(body: RefreshTokenBody, db: DBDep):
         if not verify_token_hash(refresh_token.token, body.refresh_token):
             raise jwt.InvalidTokenError
 
-        access_token = generate_access_token({"sub": str(user_id)})
+        await db.delete(refresh_token)
+        await db.commit()
 
-        return {"access_token": access_token}
+        payload = {"sub": str(user_id)}
+        access_token = generate_access_token(payload)
+        refresh_token = await create_new_refresh_token(user_id, payload, db)
+
+        return {"access_token": access_token, "refresh_token": refresh_token}
 
     except (jwt.InvalidSignatureError, jwt.InvalidTokenError, ValueError):
         raise HTTPException(
