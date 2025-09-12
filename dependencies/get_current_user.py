@@ -16,13 +16,17 @@ async def get_current_user(
     if not auth_header or not auth_header.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authorization header missing or malformed.",
+            detail="Invalid credentials",
         )
 
-    access_token = auth_header.split(" ")[1]
+    parts = auth_header.split(" ")
+    if len(parts) != 2 or parts[0] != "Bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+        )
 
     try:
-        payload = decode_access_token(access_token)
+        payload = decode_access_token(parts[1])
 
         user_id = int(payload.get("sub"))
         result = await db.execute(select(User).where(User.id == user_id))
@@ -30,16 +34,16 @@ async def get_current_user(
 
         if not user:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found"
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
             )
 
         return user
 
-    except (jwt.InvalidSignatureError, jwt.InvalidTokenError, ValueError) as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token"
-        )
     except jwt.ExpiredSignatureError:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired."
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+        )
+    except (jwt.InvalidSignatureError, jwt.InvalidTokenError, ValueError) as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
         )

@@ -25,8 +25,10 @@ from core.token import (
 )
 from dependencies.get_current_user import get_current_user
 from authlib.integrations.starlette_client import OAuth
+from fastapi.security import OAuth2PasswordBearer
 
 router = APIRouter(prefix="/users", tags=["Users"])
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
 
 
 @router.post(
