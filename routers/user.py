@@ -1,10 +1,7 @@
 import jwt
 import os
-import httpx
-from db.session import get_db
 from typing import Annotated
 from fastapi import APIRouter, status, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse, JSONResponse
 from schemas.user import (
     UserCreateResponse,
     UserCreate,
@@ -15,7 +12,6 @@ from schemas.user import (
 )
 from models.user import User
 from models.refresh_token import RefreshToken
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from core.hash import hash_password, verify_password, hash_token, verify_token_hash
 from core.token import (
@@ -26,6 +22,7 @@ from core.token import (
 from dependencies.get_current_user import get_current_user
 from authlib.integrations.starlette_client import OAuth
 from fastapi.security import OAuth2PasswordBearer
+from core.dependancies import DBDep
 
 router = APIRouter(prefix="/users", tags=["Users"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
@@ -34,7 +31,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
 @router.post(
     "/", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED
 )
-async def create_user(body: UserCreate, db: Annotated[AsyncSession, Depends(get_db)]):
+async def create_user(body: UserCreate, db: DBDep):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
 
@@ -73,7 +70,7 @@ async def create_new_refresh_token(user_id, payload, db):
 
 
 @router.post("/login", response_model=UserLoginResponse, status_code=status.HTTP_200_OK)
-async def login(body: UserLogin, db: Annotated[AsyncSession, Depends(get_db)]):
+async def login(body: UserLogin, db: DBDep):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
 
@@ -112,7 +109,7 @@ async def me(
 @router.post(
     "/refresh", response_model=RefreshTokenResponse, status_code=status.HTTP_200_OK
 )
-async def refresh(body: RefreshTokenBody, db: Annotated[AsyncSession, Depends(get_db)]):
+async def refresh(body: RefreshTokenBody, db: DBDep):
     try:
         token = decode_refresh_token(body.refresh_token)
         user_id = token.get("sub", None)
@@ -162,9 +159,7 @@ async def login_with_google(request: Request):
 @router.get(
     "/auth/callback", response_model=UserLoginResponse, status_code=status.HTTP_200_OK
 )
-async def google_auth_callback(
-    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
-):
+async def google_auth_callback(request: Request, db: DBDep):
     token = await oauth.google.authorize_access_token(request)
     user_info = token.get("userinfo")
 

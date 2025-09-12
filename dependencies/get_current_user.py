@@ -1,6 +1,7 @@
 import jwt
 from fastapi import Request, HTTPException, status, Depends
 from core.token import decode_access_token
+from core.dependancies import DBDep
 from typing import Annotated
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -8,9 +9,7 @@ from db.session import get_db
 from models.user import User
 
 
-async def get_current_user(
-    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
-) -> User:
+async def get_current_user(request: Request, db: DBDep) -> User:
     auth_header = request.headers.get("Authorization", None)
 
     if not auth_header or not auth_header.startswith("Bearer "):
