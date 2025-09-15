@@ -1,7 +1,6 @@
 import jwt
 import os
-from typing import Annotated
-from fastapi import APIRouter, status, Depends, HTTPException, Request
+from fastapi import APIRouter, status, HTTPException, Request
 from fastapi.responses import JSONResponse
 from schemas.user import (
     UserCreateResponse,
@@ -19,11 +18,10 @@ from core.token import (
     generate_access_token,
     decode_refresh_token,
 )
-from dependencies.get_current_user import get_current_user
 from authlib.integrations.starlette_client import OAuth
 from fastapi.security import OAuth2PasswordBearer
 from core.dependancies import DBDep
-from dependencies import UserDep, IsLoggedInDep
+from dependencies import UserDep
 
 router = APIRouter(prefix="/users", tags=["Users"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")

@@ -7,7 +7,6 @@ from schemas.product import (
 )
 from core.dependancies import DBDep
 from sqlalchemy import select, func
-from sqlalchemy.orm import selectinload
 from models.product import Product
 from models.category import Category
 
