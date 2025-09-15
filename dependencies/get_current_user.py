@@ -46,3 +46,7 @@ async def get_current_user(request: Request, db: DBDep) -> User:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
         )
+
+
+UserDep = Annotated[User, Depends(get_current_user)]
+IsLoggedInDep = UserDep

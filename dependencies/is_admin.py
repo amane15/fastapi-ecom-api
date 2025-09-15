@@ -2,9 +2,10 @@ from fastapi import Depends, HTTPException, status
 from typing import Annotated
 from models.user import User
 from .get_current_user import get_current_user
+from dependencies import UserDep
 
 
-async def is_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
+async def is_admin(user: UserDep) -> User:
     if user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

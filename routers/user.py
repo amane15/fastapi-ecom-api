@@ -23,6 +23,7 @@ from dependencies.get_current_user import get_current_user
 from authlib.integrations.starlette_client import OAuth
 from fastapi.security import OAuth2PasswordBearer
 from core.dependancies import DBDep
+from dependencies import UserDep, IsLoggedInDep
 
 router = APIRouter(prefix="/users", tags=["Users"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
@@ -126,7 +127,7 @@ async def login(body: UserLogin, db: DBDep):
 
 @router.get("/me", response_model=UserCreateResponse)
 async def me(
-    user: Annotated[User, Depends(get_current_user)],
+    user: UserDep,
 ):
     return user
 
@@ -233,7 +234,7 @@ async def google_auth_callback(request: Request, db: DBDep):
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout(user: Annotated[User, Depends(get_current_user)], db: DBDep):
+async def logout(user: UserDep, db: DBDep):
     result = await db.execute(
         select(RefreshToken).where(RefreshToken.user_id == user.id)
     )
