@@ -2,6 +2,7 @@ import jwt
 import os
 from typing import Annotated
 from fastapi import APIRouter, status, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from schemas.user import (
     UserCreateResponse,
     UserCreate,
@@ -11,7 +12,7 @@ from schemas.user import (
 )
 from models.user import User
 from models.refresh_token import RefreshToken
-from sqlalchemy import select
+from sqlalchemy import select, and_
 from core.hash import hash_password, verify_password, hash_token, verify_token_hash
 from core.token import (
     generate_refresh_token,
@@ -55,17 +56,43 @@ async def create_user(body: UserCreate, db: DBDep):
     return user
 
 
-async def create_new_refresh_token(user_id, payload, db):
+async def create_new_refresh_token(user_id, payload, db: DBDep):
     # TODO: Add try catch for database calls
-    refresh_token, expires_in = generate_refresh_token(payload)
-    token_hash = hash_token(refresh_token)
+    result = await db.execute(
+        select(RefreshToken).where(RefreshToken.user_id == user_id)
+    )
+    refresh_token = result.scalar_one_or_none()
+    new_refresh_token, expires_in = generate_refresh_token(payload)
+    token_hash = hash_token(new_refresh_token)
 
-    token = RefreshToken(user_id=user_id, token=token_hash, expires_at=expires_in)
+    if refresh_token:
+        refresh_token.token = token_hash
+        refresh_token.expires_at = expires_in
+    else:
+        refresh_token = RefreshToken(
+            user_id=user_id, token=token_hash, expires_at=expires_in
+        )
 
-    db.add(token)
+    db.add(refresh_token)
     await db.commit()
 
-    return refresh_token
+    return new_refresh_token
+
+
+async def delete_old_refresh_token(user_id, token, db):
+    token_hash = hash_token(token)
+    result = await db.execute(
+        select(RefreshToken).where(
+            and_(RefreshToken.user_id == user_id, RefreshToken.token == token_hash)
+        )
+    )
+    refresh_token = result.scalar_one_or_none()
+
+    if not refresh_token:
+        return
+
+    await db.delete(refresh_token)
+    await db.commit()
 
 
 @router.post("/login", response_model=UserLoginResponse, status_code=status.HTTP_200_OK)
@@ -124,8 +151,7 @@ async def refresh(body: RefreshTokenBody, db: DBDep):
         if not verify_token_hash(refresh_token.token, body.refresh_token):
             raise jwt.InvalidTokenError
 
-        await db.delete(refresh_token)
-        await db.commit()
+        await delete_old_refresh_token(user_id, body.refresh_token, db)
 
         payload = {"sub": str(user_id)}
         access_token = generate_access_token(payload)
@@ -180,19 +206,46 @@ async def google_auth_callback(request: Request, db: DBDep):
     # After verification, check if user exist or not
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
+    user_id = None
     # if not create it
     if not user:
         user = User(email=email, name=user_info.get("name", ""))
         db.add(user)
         await db.commit()
         await db.refresh(user)
+        user_id = user.id
+    else:
+        user_id = user.id
+        result = await db.execute(
+            select(RefreshToken).where(RefreshToken.user_id == user.id)
+        )
+        old_refresh_token = result.scalar_one_or_none()
+        if old_refresh_token:
+            await db.delete(old_refresh_token)
+            await db.commit()
 
-    payload = {"sub": str(user.id)}
+    payload = {"sub": str(user_id)}
     access_token = generate_access_token(payload)
     refresh_token = await create_new_refresh_token(user.id, payload, db)
 
     # and send access token and refresh token
     return {"access_token": access_token, "refresh_token": refresh_token}
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+async def logout(user: Annotated[User, Depends(get_current_user)], db: DBDep):
+    result = await db.execute(
+        select(RefreshToken).where(RefreshToken.user_id == user.id)
+    )
+    refresh_token = result.scalar_one_or_none()
+
+    if refresh_token:
+        await db.delete(refresh_token)
+        await db.commit()
+
+    return JSONResponse(
+        content="Logged out successfully", status_code=status.HTTP_200_OK
+    )
 
 
 # @router.get("/login/google")
