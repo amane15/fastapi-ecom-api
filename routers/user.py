@@ -21,6 +21,7 @@ from core.token import (
 from authlib.integrations.starlette_client import OAuth
 from fastapi.security import OAuth2PasswordBearer
 from core.dependancies import DBDep
+from core.logger import logger
 from dependencies import UserDep
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -180,6 +181,7 @@ oauth.register(
 
 @router.get("/login/google")
 async def login_with_google(request: Request):
+    logger.info("Google login begin", extra={"Test": "test"})
     redirect_uri = request.url_for("google_auth_callback")
     return await oauth.google.authorize_redirect(request, redirect_uri)
 
