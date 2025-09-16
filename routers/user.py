@@ -32,15 +32,20 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
     "/", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED
 )
 async def create_user(body: UserCreate, db: DBDep):
+    logger.info("User registration starts", extra={"email": body.email})
     result = await db.execute(select(User).where(User.email == body.email))
+    logger.debug("Executed user lookup query", extra={"email": body.email})
     user = result.scalar_one_or_none()
 
     if user:
+        logger.warning(f"User already exists", extra={"email": body.email})
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="User already exist."
         )
 
+    logger.info(f"User does not exist. Creating new user", extra={"email": body.email})
     hashed_password = hash_password(body.password)
+    logger.debug("Password hashed")
 
     user = User(
         name=body.name,
@@ -52,6 +57,11 @@ async def create_user(body: UserCreate, db: DBDep):
 
     await db.commit()
     await db.refresh(user)
+
+    logger.info(
+        f"User created successfully",
+        extra={"email": user.email, "user_id": user.id, "username": user.name},
+    )
 
     return user
 

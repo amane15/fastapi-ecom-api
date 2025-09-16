@@ -4,6 +4,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
+from context import get_request_id
 
 
 class JSONFormatter(logging.Formatter):
@@ -15,6 +16,7 @@ class JSONFormatter(logging.Formatter):
             "module": record.module,
             "line": record.lineno,
             "message": record.getMessage(),
+            "request_id": getattr(record, "request_id", "-"),
         }
 
         if record.exc_info:
@@ -25,6 +27,12 @@ class JSONFormatter(logging.Formatter):
                 log_record[key] = value
 
         return json.dumps(log_record)
+
+
+class ContextFilter(logging.Filter):
+    def filter(self, record):
+        record.request_id = get_request_id() or "-"
+        return True
 
 
 logger = logging.getLogger(__name__)
@@ -46,3 +54,5 @@ file_handler.setFormatter(json_formatter)
 if not logger.handlers:
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
+
+logger.addFilter(ContextFilter())

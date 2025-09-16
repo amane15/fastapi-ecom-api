@@ -2,10 +2,12 @@ from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 from routers import user, product, category, cart, order
 from dotenv import load_dotenv
+from middlewares import RequestIDMiddleware
 
 load_dotenv()
 
 app = FastAPI()
+app.add_middleware(RequestIDMiddleware)
 app.add_middleware(SessionMiddleware, secret_key="ADD SECRET KEY LATER")
 
 
