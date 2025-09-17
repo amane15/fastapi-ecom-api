@@ -9,6 +9,7 @@ from schemas.category import (
     CategoryResponse,
 )
 from core.logger import logger
+from dependencies import IsAdminDep
 
 router = APIRouter(prefix="/categories", tags=["Category"])
 
@@ -58,7 +59,7 @@ async def get_category(id: int, db: DBDep):
 
 
 @router.post("/", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
-async def create_category(body: CreateCategoryBody, db: DBDep):
+async def create_category(_: IsAdminDep, body: CreateCategoryBody, db: DBDep):
     extra = {"category_name": body.name}
     logger.info("Category creation starts", extra=extra)
 
@@ -76,7 +77,7 @@ async def create_category(body: CreateCategoryBody, db: DBDep):
 
 
 @router.patch("/{id}", response_model=CategoryResponse, status_code=status.HTTP_200_OK)
-async def update_category(id: int, body: UpdateCategoryBody, db: DBDep):
+async def update_category(_: IsAdminDep, id: int, body: UpdateCategoryBody, db: DBDep):
     extra = {"category_id": id, "category_name": body.name}
     logger.info("Category update starts", extra=extra)
 
@@ -111,7 +112,7 @@ async def update_category(id: int, body: UpdateCategoryBody, db: DBDep):
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_category(id: int, db: DBDep):
+async def delete_category(_: IsAdminDep, id: int, db: DBDep):
     extra = {"category_id": id}
     logger.info("Category deletion starts", extra=extra)
 

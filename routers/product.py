@@ -10,6 +10,7 @@ from sqlalchemy import select, func
 from models.product import Product
 from models.category import Category
 from core.logger import logger
+from dependencies import IsAdminDep
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -83,7 +84,7 @@ async def get_product(id: int, db: DBDep):
 
 
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
-async def create_product(body: CreateProductBody, db: DBDep):
+async def create_product(_: IsAdminDep, body: CreateProductBody, db: DBDep):
     extra = {
         "name": body.name,
         "description": body.description,
@@ -122,7 +123,7 @@ async def create_product(body: CreateProductBody, db: DBDep):
 
 
 @router.patch("/{id}", response_model=ProductResponse, status_code=status.HTTP_200_OK)
-async def update_product(id: int, body: UpdateProductBody, db: DBDep):
+async def update_product(_: IsAdminDep, id: int, body: UpdateProductBody, db: DBDep):
     extra = {
         "name": body.name,
         "description": body.description,
@@ -180,7 +181,7 @@ async def update_product(id: int, body: UpdateProductBody, db: DBDep):
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_product(id: int, db: DBDep):
+async def delete_product(_: IsAdminDep, id: int, db: DBDep):
     extra = {"product_id", id}
     logger.info("Product deletion starts", extra=extra)
 

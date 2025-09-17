@@ -1,7 +1,8 @@
-from fastapi import HTTPException, status
+from fastapi import HTTPException, status, Depends
 from models.user import User
 from dependencies import UserDep
 from core.logger import logger
+from typing import Annotated
 
 
 async def is_admin(user: UserDep) -> User:
@@ -18,3 +19,6 @@ async def is_admin(user: UserDep) -> User:
     logger.info("Admin check successfull", extra=extra)
 
     return user
+
+
+IsAdminDep = Annotated[User, Depends(is_admin)]
