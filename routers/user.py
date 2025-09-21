@@ -28,6 +28,10 @@ router = APIRouter(prefix="/users", tags=["Users"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
 
 
+@router.get("/list", response_model="", status_code=status.HTTP_200_OK)
+async def list_all_users(db: DBDep):
+    pass
+
 @router.post(
     "/", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED
 )

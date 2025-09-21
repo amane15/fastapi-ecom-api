@@ -37,3 +37,7 @@ class UserLoginResponse(BaseModel):
 
 class RefreshTokenBody(BaseModel):
     refresh_token: str
+
+
+class ListUserResponse(BaseModel):
+    pass
